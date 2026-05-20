@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Editorial Flatplan - Production Master</title>
+<style>
+  body {
+    background-color: #2c2c2c;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 0 100px 0;
+    margin: 0;
+  }
+
+  .header { color: white; margin-bottom: 30px; text-align: center; width: 100%; max-width: 800px; }
+
+  /* Control Panel Styling */
+  .control-panel {
+    background-color: #444; padding: 20px; border-radius: 10px; margin-bottom: 30px;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+  }
+  .control-group { display: flex; align-items: center; gap: 10px; }
+
+  select, button, .btn-upload {
+    font-size: 1em; padding: 10px 15px; border-radius: 5px; font-weight: bold; cursor: pointer; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  }
+
+  select { background-color: #fff; color: #111; }
+  #btn-add { background-color: #17a2b8; color: white; }
+  #btn-remove { background-color: #fd7e14; color: white; }
+  #btn-zoom { background-color: #f0ad4e; color: white; }
+  #btn-pdf { background-color: #dc3545; color: white; } 
+  #btn-export { background-color: #28a745; color: white; }
+  #btn-reset { background-color: #6c757d; color: white; } 
+  .btn-upload { background-color: #6f42c1; color: white; display: inline-block; }
+
+  /* Spread & Page Styling */
+  .spread { display: flex; margin-bottom: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  .spacer { width: 250px; height: 350px; background-color: transparent; }
+  .page {
+    width: 250px; height: 350px; background-color: #ffffff; border: 1px solid #111;
+    position: relative; display: flex; flex-direction: column; transition: background-color 0.3s;
+  }
+
+  /* Colors */
+  .color-green { background-color: #cce2ab !important; }
+  .color-blue { background-color: #a2d2df !important; }
+
+  /* Split Half-Page Styles */
+  .half-block {
+    flex: 1; border-bottom: 2px dashed #444; position: relative; display: flex; flex-direction: column; transition: background-color 0.3s;
+  }
+  .half-block:last-of-type { border-bottom: none; }
+  .btn-split { position: absolute; top: 5px; left: 5px; background-color: #444; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; padding: 4px; z-index: 10; }
+
+  /* Text & Elements */
+  .editable-text {
+    flex-grow: 1; margin: 35px 10px 25px 10px; padding: 5px; font-size: 14px; font-weight: bold; color: #111; outline: none; border: 1px dashed transparent; overflow-y: auto;
+  }
+  .half-block .editable-text { margin: 30px 10px 10px 10px; font-size: 12px; } /* Texto un poco más pequeño en medias páginas */
+  .editable-text:focus { border: 1px dashed #888; background-color: rgba(255,255,255,0.3); }
+  .folio { position: absolute; bottom: 5px; width: 100%; text-align: center; font-size: 12px; font-weight: bold; color: #111; z-index: 5; pointer-events: none; }
+  .btn-color { position: absolute; top: 5px; right: 5px; background-color: #444; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; padding: 4px; z-index: 10; }
+  
+  /* Zoom Out Styles */
+  #magazine-container.zoom-out { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; padding: 0 20px; max-width: 1200px; }
+  #magazine-container.zoom-out .spread { margin-bottom: 0; box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+  #magazine-container.zoom-out .page, #magazine-container.zoom-out .spacer { width: 90px; height: 126px; }
+  #magazine-container.zoom-out .editable-text { font-size: 9px; margin: 20px 2px 15px 2px; overflow: hidden; }
+  #magazine-container.zoom-out .half-block .editable-text { margin: 15px 2px 2px 2px; font-size: 8px; }
+  #magazine-container.zoom-out .folio { font-size: 10px; }
+  #magazine-container.zoom-out .btn-color, #magazine-container.zoom-out .btn-split { font-size: 10px; padding: 2px; }
+
+  /* 🖨️ TRUCOS PARA IMPRESIÓN (PDF) */
+  @media print {
+    body { background-color: white !important; padding: 20px 0 !important; }
+    .control-panel, .btn-color, .btn-split { display: none !important; }
+    .header h1 { color: #111 !important; }
+    .header p { display: none !important; } 
+    .spread { box-shadow: none !important; page-break-inside: avoid; margin-bottom: 40px !important; }
+    .page, .half-block { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .half-block { border-bottom: 1px solid #111 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Interactive Editorial Flatplan</h1>
+  <p>Select your magazine, split pages for 1/2 ads using ✂️, and save using the green Download button.</p>
+</div>
+
+<div class="control-panel">
+  <div class="control-group">
+    <label style="color: white; font-weight: bold;">Magazine:</label>
+    <select id="magazine-select">
+      <option value="magazine_1">HBSD</option>
+      <option value="magazine_2">CSA</option>
+      <option value="magazine_3">CSN</option>
+      <option value="magazine_4">PG</option>
+      <option value="magazine_5">DSN</option>
+    </select>
+  </div>
+  
+  <div class="control-group">
+    <button id="btn-add">➕ Add 4 Pages</button>
+    <button id="btn-remove">➖ Remove 4 Pages</button>
+    <button id="btn-zoom">🔍 Toggle Zoom</button>
+    <button id="btn-pdf">🖨️ PDF</button>
+    <button id="btn-reset" title="Clear all pages and start fresh">🗑️ Reset</button>
+  </div>
+
+  <div class="control-group" style="border-left: 2px solid #555; padding-left: 15px;">
+    <button id="btn-export" title="Save this magazine to share with the team">💾 Download Data</button>
+    <label class="btn-upload" title="Load a magazine someone sent you">
+      📂 Upload Data
+      <input type="file" id="file-import" accept=".json" style="display:none;">
+    </label>
+  </div>
+</div>
+
+<div id="magazine-container"></div>
+
+<script>
+  const container = document.getElementById('magazine-container');
+  const magazineSelect = document.getElementById('magazine-select');
+  let currentMagazineData = []; 
+
+  function loadMagazine() {
+    const currentMag = magazineSelect.value;
+    const savedData = localStorage.getItem('flatplan_master_' + currentMag);
+    
+    if (savedData) {
+      let parsed = JSON.parse(savedData);
+      if (parsed.length > 0) {
+        currentMagazineData = parsed;
+      } else {
+        currentMagazineData = Array.from({length: 36}, () => ({ isSplit: false, text: '', colorClass: '', textBottom: '', colorClassBottom: '' }));
+      }
+    } else {
+      currentMagazineData = Array.from({length: 36}, () => ({ isSplit: false, text: '', colorClass: '', textBottom: '', colorClassBottom: '' }));
+    }
+    drawMagazine();
+  }
+
+  function drawMagazine() {
+    let html = '';
+    const total = currentMagazineData.length;
+
+    if(total > 0) {
+      html += '<div class="spread"><div class="spacer"></div>' + createPageHTML(currentMagazineData[0], 1) + '</div>';
+      for (let i = 1; i < total - 1; i += 2) {
+        html += '<div class="spread">' + createPageHTML(currentMagazineData[i], i+1) + createPageHTML(currentMagazineData[i+1], i+2) + '</div>';
+      }
+      html += '<div class="spread">' + createPageHTML(currentMagazineData[total-1], total) + '<div class="spacer"></div></div>';
+    }
+    
+    container.innerHTML = html;
+    
+    const textAreas = container.querySelectorAll('.editable-text');
+    textAreas.forEach(area => area.addEventListener('input', saveToMemory));
+  }
+
+  function createPageHTML(pageData, folioNum) {
+    // Si la página está dividida en dos
+    if (pageData.isSplit) {
+      return `
+        <div class="page" data-index="${folioNum - 1}">
+          <button class="btn-split" title="Merge to full page">🔗</button>
+          
+          <div class="half-block ${pageData.colorClass || ''}">
+            <button class="btn-color" title="Change color">🎨</button>
+            <div class="editable-text" contenteditable="true" placeholder="Top Half...">${pageData.text || ''}</div>
+          </div>
+          
+          <div class="half-block ${pageData.colorClassBottom || ''}">
+            <button class="btn-color" title="Change color">🎨</button>
+            <div class="editable-text" contenteditable="true" placeholder="Bottom Half...">${pageData.textBottom || ''}</div>
+          </div>
+          
+          <div class="folio">${folioNum}</div>
+        </div>
+      `;
+    } else {
+      // Si la página está completa
+      return `
+        <div class="page ${pageData.colorClass || ''}" data-index="${folioNum - 1}">
+          <button class="btn-split" title="Split into half-pages">✂️</button>
+          <button class="btn-color" title="Change color">🎨</button>
+          <div class="editable-text" contenteditable="true" placeholder="Type...">${pageData.text || ''}</div>
+          <div class="folio">${folioNum}</div>
+        </div>
+      `;
+    }
+  }
+
+  function saveToMemory() {
+    const pages = container.querySelectorAll('.page');
+    currentMagazineData = [];
+    
+    pages.forEach(page => {
+      const halves = page.querySelectorAll('.half-block');
+      
+      if (halves.length > 0) {
+        // Guardar página dividida
+        let cTop = '', cBot = '';
+        if (halves[0].classList.contains('color-green')) cTop = 'color-green';
+        if (halves[0].classList.contains('color-blue')) cTop = 'color-blue';
+        if (halves[1].classList.contains('color-green')) cBot = 'color-green';
+        if (halves[1].classList.contains('color-blue')) cBot = 'color-blue';
+        
+        currentMagazineData.push({
+          isSplit: true,
+          text: halves[0].querySelector('.editable-text').innerHTML,
+          colorClass: cTop,
+          textBottom: halves[1].querySelector('.editable-text').innerHTML,
+          colorClassBottom: cBot
+        });
+      } else {
+        // Guardar página completa
+        let cClass = '';
+        if (page.classList.contains('color-green')) cClass = 'color-green';
+        if (page.classList.contains('color-blue')) cClass = 'color-blue';
+        
+        currentMagazineData.push({
+          isSplit: false,
+          text: page.querySelector('.editable-text').innerHTML,
+          colorClass: cClass,
+          textBottom: '',
+          colorClassBottom: ''
+        });
+      }
+    });
+    
+    localStorage.setItem('flatplan_master_' + magazineSelect.value, JSON.stringify(currentMagazineData));
+  }
+
+  // Manejar clics en los botones de Color y Cortar/Unir
+  container.addEventListener('click', function(e) {
+    // 🎨 Botón de Color
+    if (e.target.classList.contains('btn-color')) {
+      const block = e.target.parentElement; // Puede ser un .page entero o un .half-block
+      if (!block.classList.contains('color-green') && !block.classList.contains('color-blue')) {
+        block.classList.add('color-green');
+      } else if (block.classList.contains('color-green')) {
+        block.classList.remove('color-green');
+        block.classList.add('color-blue');
+      } else {
+        block.classList.remove('color-blue');
+      }
+      saveToMemory();
+    }
+    
+    // ✂️/🔗 Botón de Dividir/Unir
+    if (e.target.classList.contains('btn-split')) {
+      saveToMemory(); // Guardar cambios actuales antes de transformar
+      const pageElement = e.target.closest('.page');
+      const pageIndex = parseInt(pageElement.getAttribute('data-index'));
+      
+      // Invertir el estado
+      currentMagazineData[pageIndex].isSplit = !currentMagazineData[pageIndex].isSplit;
+      
+      // Si unificamos la página, el texto de abajo se pierde y mantiene solo el de arriba
+      if (!currentMagazineData[pageIndex].isSplit) {
+        currentMagazineData[pageIndex].textBottom = '';
+        currentMagazineData[pageIndex].colorClassBottom = '';
+      }
+      
+      localStorage.setItem('flatplan_master_' + magazineSelect.value, JSON.stringify(currentMagazineData));
+      drawMagazine();
+    }
+  });
+
+  document.getElementById('btn-add').addEventListener('click', () => {
+    saveToMemory(); 
+    for (let i = 0; i < 4; i++) {
+      currentMagazineData.push({ isSplit: false, text: '', colorClass: '', textBottom: '', colorClassBottom: '' });
+    }
+    localStorage.setItem('flatplan_master_' + magazineSelect.value, JSON.stringify(currentMagazineData));
+    drawMagazine();
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+
+  document.getElementById('btn-remove').addEventListener('click', () => {
+    saveToMemory(); 
+    if (currentMagazineData.length > 4) {
+      currentMagazineData.splice(-4, 4);
+      localStorage.setItem('flatplan_master_' + magazineSelect.value, JSON.stringify(currentMagazineData));
+      drawMagazine();
+    } else {
+      alert("⚠️ You can't have a magazine with less than 4 pages!");
+    }
+  });
+
+  document.getElementById('btn-zoom').addEventListener('click', () => {
+    container.classList.toggle('zoom-out');
+  });
+
+  document.getElementById('btn-pdf').addEventListener('click', () => {
+    window.print(); 
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    const confirmar = confirm("Are you sure? This will delete all pages in this magazine and start fresh with 36 blank pages.");
+    if (confirmar) {
+      localStorage.removeItem('flatplan_master_' + magazineSelect.value);
+      loadMagazine();
+    }
+  });
+
+  magazineSelect.addEventListener('change', loadMagazine);
+
+  document.getElementById('btn-export').addEventListener('click', () => {
+    saveToMemory();
+    const dataStr = JSON.stringify(currentMagazineData);
+    const blob = new Blob([dataStr], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = magazineSelect.value + "_Flatplan_Export.json";
+    a.click();
+  });
+
+  document.getElementById('file-import').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const parsed = JSON.parse(evt.target.result);
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed.length % 4 === 0) {
+          currentMagazineData = parsed;
+          saveToMemory();
+          drawMagazine();
+          alert("✅ Magazine loaded successfully!");
+        } else {
+          alert("❌ Error: Invalid magazine format. Must be multiples of 4 and not empty.");
+        }
+      } catch(err) {
+        alert("❌ Error reading the file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  loadMagazine();
+</script>
+</body>
+</html>
